@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>body{margin:0}</style>
+<style>
+/* layout: header, live agent map, conversation, floating ask bar */
+:root{--bg:#071012;--card:#0f1e21;--fg:#eaf2f1;--mute:#8ea5a6;--line:#22393c;--accent:#d9bd82;--teal:#5fd0c5;--on:#191307;--warn:#e7b45c;--bad:#f08a86;color-scheme:dark}
+body{background:radial-gradient(90% 60% at 15% 0%,#123236 0%,transparent 65%),radial-gradient(70% 50% at 100% 90%,#1a2a22 0%,transparent 60%),var(--bg);background-attachment:fixed;color:var(--fg);font:15px/1.6 Inter,system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding-block:22px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.25;margin:0}
+h1{font-size:24px;color:var(--accent)}h2{font-size:18px;margin:28px 0 8px}h3{font-size:15px;color:var(--accent)}
+header{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.sub{color:var(--mute);margin:2px 0 0;font-size:13px}
+nav{display:flex;gap:6px}
+button,.pick{font:500 14px Inter,system-ui,sans-serif;border:1px solid var(--line);background:rgba(30,62,66,.5);color:var(--fg);border-radius:10px;padding:7px 14px;cursor:pointer}
+button:hover,.pick:hover{border-color:var(--teal)}
+button.go,nav button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible,.pick:focus-within{outline:2px solid var(--teal);outline-offset:2px}
+.map{margin:18px 0;border:1px solid var(--line);border-radius:16px;background:rgba(10,24,27,.7);padding:6px 8px;overflow:hidden}
+.map svg{display:block;width:100%;height:auto}
+.map path{fill:none;stroke:var(--line);stroke-width:1.5}
+.map circle{fill:var(--card);stroke:var(--mute);stroke-width:1.5}
+.map text{fill:var(--mute);font:500 13px Inter,system-ui,sans-serif;text-anchor:middle}
+.map .run circle{stroke:var(--accent);stroke-width:3;filter:drop-shadow(0 0 8px var(--accent))}.map .run text{fill:var(--accent)}
+.map .ok circle{fill:var(--teal);stroke:var(--teal)}.map .ok text{fill:var(--fg)}
+.map .skip{opacity:.4}.map .fail circle{stroke:var(--bad)}.map .fail text{fill:var(--bad)}
+.map path.lit{stroke:var(--teal);stroke-dasharray:6 5;animation:flow 1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-22}}
+@media (prefers-reduced-motion:reduce){.map path.lit{animation:none}}
+.turn{background:linear-gradient(160deg,rgba(24,50,54,.85),rgba(12,25,28,.9));border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;overflow-wrap:anywhere}
+.q{font-weight:600;white-space:pre-wrap;color:var(--accent);margin-bottom:8px}
+.a pre{overflow:auto;max-height:380px;background:#050c0e;border:1px solid var(--line);padding:10px;border-radius:10px;font-size:13px}.a table{display:block;overflow-x:auto;border-collapse:collapse}.a td,.a th{border:1px solid var(--line);padding:4px 8px}.a a,.src a{color:var(--teal)}
+iframe{width:100%;height:440px;border:1px solid var(--accent);border-radius:12px;background:#fff;margin-top:8px}
+.dock{position:sticky;bottom:env(safe-area-inset-bottom,0px);background:rgba(16,38,42,.96);border:1px solid #2f5357;border-radius:20px;padding:10px;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+textarea,input[type=text]{width:100%;box-sizing:border-box;font:inherit;background:#e9efee;color:#102023;border:0;border-radius:12px;padding:10px 12px}
+textarea{resize:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.pick{position:relative}.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.grow{flex:1}
+.note{font-size:13px;color:var(--warn)}.small{font-size:13px;color:var(--mute)}
+.src{font-size:13px;margin-top:8px}
+.agent{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:4px 10px;margin:8px 0 0}dt{color:var(--mute);font-size:13px}dd{margin:0}
+.scroll{overflow-x:auto}table.err{border-collapse:collapse;width:100%}table.err td{border-top:1px solid var(--line);padding:6px 8px 6px 0;vertical-align:top}
+[hidden]{display:none!important}
+html,body{height:100%}
+main{height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding-block:8px}
+#log{flex:1;min-height:0;overflow-y:auto;padding-top:44px}
+.dock{position:static}
+.hello{text-align:center;color:var(--mute);margin-top:22vh;font:500 22px "Space Grotesk",system-ui,sans-serif}
+.turn .q{background:rgba(217,189,130,.1);border-radius:12px;padding:8px 12px}
+#menu{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:max(12px,env(safe-area-inset-left,0px));z-index:3;font-size:18px;line-height:1;background:var(--card)}
+#shade{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:4}
+#side{position:fixed;top:0;bottom:0;left:0;width:min(310px,86vw);box-sizing:border-box;z-index:5;background:#0b181b;border-right:1px solid var(--line);padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px) max(12px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px}.tabs button{padding:4px 9px;font-size:13px}.tabs button[aria-pressed="true"]{background:var(--accent);color:var(--on);border-color:var(--accent)}
+#panel{flex:1;min-height:0;overflow-y:auto}
+.item{display:flex;gap:4px;margin-bottom:4px}.item button{font-size:13px;padding:5px 8px}.item .name{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.item .name:not(.go){background:none;border-color:transparent}.item .name.on{border-color:var(--accent)}
+#panel .card{display:block;width:100%;text-align:left;margin-bottom:6px}
+#panel label.sw{display:flex;gap:8px;padding:7px 0;align-items:flex-start;cursor:pointer}
+#panel textarea,#panel input[type=text]{margin-bottom:6px;font-size:13px}
+#gate{position:fixed;inset:0;z-index:9;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
+#gate div{max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+</style></head><body>
+<div id="gate" hidden><div>
+<h2>Before you start</h2>
+<p>Relay is only for people aged 18 or older.</p>
+<p class="small">Your messages and files are sent to Google's free Gemini service. Google may use them to improve its products, and people may read them. Do not share private or sensitive information.</p>
+<button class="go" id="agree">I am 18 or older and I agree</button>
+</div></div>
+<button id="menu" aria-label="Open menu" aria-expanded="false">☰</button>
+<div id="shade" hidden></div>
+<aside id="side" hidden aria-label="Menu">
+  <div class="item"><button class="go name" id="clear">+ New chat</button><button id="close" aria-label="Close menu">✕</button></div>
+  <input type="text" id="search" placeholder="Search" aria-label="Search chats, projects and library">
+  <div class="tabs" id="tabs"></div>
+  <div id="panel"></div>
+  <div class="small" id="left"></div>
+  <div class="small">Saved in this browser only. AI can be wrong. Powered by Google Gemini.</div>
+</aside>
+<main>
+  <div id="log"></div>
+  <div id="status" class="note" hidden></div>
+  <div class="dock">
+    <textarea id="box" rows="2" placeholder="Ask a question..." aria-label="Your question"></textarea>
+    <div id="tray" class="row"></div>
+    <div class="row"><label class="pick" id="picker">+ Add<input id="file" type="file" multiple accept="image/*,video/mp4,video/webm,video/quicktime,application/pdf,.txt,.md,.csv,.json,.js,.py,.html,.css"></label><span class="grow small" id="info" role="status"></span><button id="stop" hidden>Stop</button><button class="go" id="send">Ask</button></div>
+  </div>
+</main>
+<script src="/marked.js"></script><script src="/purify.js"></script><script src="/app.js"></script>
+</body></html>
